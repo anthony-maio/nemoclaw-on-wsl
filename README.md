@@ -1,6 +1,6 @@
 # NemoClaw on WSL2
 
-This repository distributes the PDF guide [Getting Started with NemoClaw on Windows (WSL2)](./nemoclaw.pdf) and a plain-text summary of the setup flow it documents.
+This repository distributes the PDF guide [Getting Started with NemoClaw on Windows (WSL2)](./nemoclaw.pdf), a plain-text summary of the setup flow it documents, and helper scripts that make the workaround reproducible.
 
 The guide explains how to run NVIDIA NemoClaw on Windows with WSL2, why the default onboarding flow currently fails on WSL2 systems with NVIDIA GPUs, and how to work around that limitation with a manual OpenShell and OpenClaw setup.
 
@@ -26,9 +26,57 @@ flow is currently unreliable. According to the guide, the onboarding script dete
 
 The result is a sandbox that never becomes ready.
 
+## Quickstart Scripts
+
+If the guide felt too manual, use the scripts in [`scripts/`](./scripts):
+
+### 1. Install OpenShell inside WSL
+
+```bash
+bash scripts/install-openshell-wsl.sh
+```
+
+This uses NVIDIA's current recommended OpenShell installer.
+
+### 2. Check whether WSL2 + Docker GPU passthrough is healthy
+
+```bash
+bash scripts/check-wsl2-gpu.sh
+```
+
+Optional Docker smoke test:
+
+```bash
+bash scripts/check-wsl2-gpu.sh --docker-smoke-test
+```
+
+This checks general WSL2/Docker GPU support only. It does not mean NemoClaw's current WSL2 onboarding path is safe to run with `--gpu`.
+
+### 3. Set up the current WSL2-safe NemoClaw path
+
+Export your NVIDIA API key first:
+
+```bash
+export NVIDIA_API_KEY=nvapi-YOUR_KEY_HERE
+```
+
+Then run:
+
+```bash
+bash scripts/setup-nemoclaw-wsl.sh --cleanup-stale-state
+```
+
+That script:
+
+- starts the OpenShell gateway without `--gpu`
+- creates the NVIDIA provider
+- sets the default inference model
+- creates the OpenClaw sandbox
+- prints the remaining `openclaw onboard` steps for inside the sandbox
+
 ## Recommended WSL2 Setup
 
-Use the manual CPU-only path described in the PDF instead of `nemoclaw onboard`.
+Use the manual CPU-safe path described in the PDF instead of `nemoclaw onboard`.
 
 ### 1. Start the OpenShell gateway without GPU support
 
@@ -67,7 +115,7 @@ openshell sandbox create \
   --from openclaw
 ```
 
-This creates a CPU-only sandbox, which the guide reports works reliably on WSL2.
+This creates a sandbox without `--gpu`, which the guide reports works reliably on WSL2.
 
 ### 5. Finish onboarding inside the sandbox
 
@@ -122,10 +170,20 @@ The PDF describes NemoClaw's sandboxing model as a combination of:
 
 Even with the manual WSL2 setup above, the guide says those isolation guarantees still apply.
 
+## What "CPU-Safe" Means Here
+
+WSL2 itself is not CPU-only. NVIDIA GPU support in WSL2 and Docker Desktop GPU passthrough both exist.
+
+The limitation is narrower: the current NemoClaw onboarding path on WSL2 forces `--gpu` in a way that can create a dead sandbox. Until that is fixed upstream, this repository recommends the CPU-safe OpenShell path for NemoClaw on WSL2 even if your machine's GPU works fine in WSL2 and Docker generally.
+
 ## Repository Contents
 
 - [nemoclaw.pdf](./nemoclaw.pdf): the full guide
 - [README.md](./README.md): a quick summary of the setup and workaround
+- [scripts/install-openshell-wsl.sh](./scripts/install-openshell-wsl.sh): installs OpenShell in WSL
+- [scripts/check-wsl2-gpu.sh](./scripts/check-wsl2-gpu.sh): checks general WSL2 and Docker GPU readiness
+- [scripts/setup-nemoclaw-wsl.sh](./scripts/setup-nemoclaw-wsl.sh): sets up the current WSL2-safe NemoClaw flow
+- [tests/test_scripts.sh](./tests/test_scripts.sh): smoke tests for the helper scripts
 
 ## Source
 
